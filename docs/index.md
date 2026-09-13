@@ -9,7 +9,7 @@ hide:
 <div class="hero-container">
   <div class="hero-content">
     <h1>Engineer the docs</h1>
-    <p>Discover how technical writing evolves into documentation engineering. Find practical insights, hands-on experiments, and lessons learned along the journey.</p>
+    <p>Learn technical writing for the AI-first era: Designing, prompting, and governing AI documentation pipelines.</p>
     <a href="{url}" class="md-button">Start your journey</a>
   </div>
   <div class="hero-image">
@@ -23,8 +23,8 @@ hide:
     <img src="assets/images/icons/play-circle-dark.svg" class="card-icon icon-dark" alt="Play symbol card image">
     <img src="assets/images/icons/play-circle-light.svg" class="card-icon icon-light" alt="Play symbol card image">
     <div class="card-content">
-      <div class="card-title">New to docs engineering?</div>
-      <div class="card-description">Learn the fundamentals of docs engineering, docs as code, and DocOps.</div>
+      <div class="card-title">Start with the foundations</div>
+      <div class="card-description">Learn docs-as-code workflows, CI/CD pipelines, and DocOps practices.</div>
     </div>
   </a>
   <a href="get-started/set-up-project.md" class="card">
@@ -36,12 +36,3 @@ hide:
     </div>
   </a>
 </div>
-
-## Project layout
-
-```yaml title="mkdocs.yml"
-    site_name: My MkDocs Material Documentation
-    site_url: https://sitename.example
-    theme:
-        name: material
-```

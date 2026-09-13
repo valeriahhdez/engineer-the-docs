@@ -16,11 +16,12 @@ nav = [
     ]},
     { "Get started" = [
          {"Set up your project" = "get-started/set-up-project.md"}
-     ]},
-    { "Information architecture" = [
-        {"Organize documentation content" = "information-architecture/organize-documentation-content.md"}
-    ]}
+     ]}
 ] 
+    #{ "Information architecture" = [
+    #    {"Organize documentation content" = "information-architecture/organize-documentation-content.md"}
+    #]}
+ 
     # { "Get started" = [
     #     {},
     #     {},

@@ -1,5 +1,5 @@
 """
-Test suite for agents.config module.
+Test suite for ai_workflows.config module.
 
 This test file verifies production-ready behavior:
 - Happy path: valid config and glossary loading
@@ -14,10 +14,10 @@ import sys
 import tempfile
 from pathlib import Path
 
-# Add agents/ to path so we can import config module
+# Add ai_workflows/ to path so we can import config module
 sys.path.insert(0, str(Path(__file__).parent))
 
-from agents.config import load_config, load_glossary
+from ai_workflows.config import load_config, load_glossary
 
 
 # ============================================================================
@@ -83,10 +83,10 @@ def test_load_config():
     # Test 1: Valid config file
     def test_valid_config():
         with tempfile.TemporaryDirectory() as tmpdir:
-            config_file = Path(tmpdir) / "agents.yaml"
+            config_file = Path(tmpdir) / "ai-workflows.yaml"
             config_file.write_text(
                 """
-agents:
+workflows:
   consistency_checker:
     config:
       glossary_path: reference/glossary.yaml
@@ -94,25 +94,25 @@ agents:
             )
             config = load_config(str(config_file))
             assert isinstance(config, dict)
-            assert "agents" in config
-            assert config["agents"]["consistency_checker"]["config"]["glossary_path"] == "reference/glossary.yaml"
+            assert "workflows" in config
+            assert config["workflows"]["consistency_checker"]["config"]["glossary_path"] == "reference/glossary.yaml"
             return config
 
     results.test("Valid config loads successfully", test_valid_config)
 
     # Test 2: Missing file
     def test_missing_file():
-        load_config("/nonexistent/agents.yaml")
+        load_config("/nonexistent/ai-workflows.yaml")
 
     results.test("Missing file raises FileNotFoundError", test_missing_file, FileNotFoundError)
 
     # Test 3: Invalid YAML
     def test_invalid_yaml():
         with tempfile.TemporaryDirectory() as tmpdir:
-            config_file = Path(tmpdir) / "agents.yaml"
+            config_file = Path(tmpdir) / "ai-workflows.yaml"
             config_file.write_text(
                 """
-agents:
+workflows:
   - this is a list, not a dict
 """
             )
@@ -120,23 +120,23 @@ agents:
 
     results.test("Invalid YAML raises ValueError", test_invalid_yaml, ValueError)
 
-    # Test 4: Missing 'agents' key
-    def test_missing_agents_key():
+    # Test 4: Missing 'workflows' key
+    def test_missing_workflows_key():
         with tempfile.TemporaryDirectory() as tmpdir:
-            config_file = Path(tmpdir) / "agents.yaml"
+            config_file = Path(tmpdir) / "ai-workflows.yaml"
             config_file.write_text("something_else: value")
             load_config(str(config_file))
 
-    results.test("Missing 'agents' key raises ValueError", test_missing_agents_key, ValueError)
+    results.test("Missing 'workflows' key raises ValueError", test_missing_workflows_key, ValueError)
 
     # Test 5: Missing consistency_checker
     def test_missing_consistency_checker():
         with tempfile.TemporaryDirectory() as tmpdir:
-            config_file = Path(tmpdir) / "agents.yaml"
+            config_file = Path(tmpdir) / "ai-workflows.yaml"
             config_file.write_text(
                 """
-agents:
-  other_agent:
+workflows:
+  other_workflow:
     config: {}
 """
             )
@@ -147,10 +147,10 @@ agents:
     # Test 6: Missing glossary_path in config
     def test_missing_glossary_path():
         with tempfile.TemporaryDirectory() as tmpdir:
-            config_file = Path(tmpdir) / "agents.yaml"
+            config_file = Path(tmpdir) / "ai-workflows.yaml"
             config_file.write_text(
                 """
-agents:
+workflows:
   consistency_checker:
     config:
       other_setting: value
@@ -163,10 +163,10 @@ agents:
     # Test 7: Empty glossary_path
     def test_empty_glossary_path():
         with tempfile.TemporaryDirectory() as tmpdir:
-            config_file = Path(tmpdir) / "agents.yaml"
+            config_file = Path(tmpdir) / "ai-workflows.yaml"
             config_file.write_text(
                 """
-agents:
+workflows:
   consistency_checker:
     config:
       glossary_path: ""
@@ -176,18 +176,18 @@ agents:
 
     results.test("Empty glossary_path raises ValueError", test_empty_glossary_path, ValueError)
 
-    # Test 8: agents is not a dict
-    def test_agents_not_dict():
+    # Test 8: workflows is not a dict
+    def test_workflows_not_dict():
         with tempfile.TemporaryDirectory() as tmpdir:
-            config_file = Path(tmpdir) / "agents.yaml"
+            config_file = Path(tmpdir) / "ai-workflows.yaml"
             config_file.write_text(
                 """
-agents: "string instead of dict"
+workflows: "string instead of dict"
 """
             )
             load_config(str(config_file))
 
-    results.test("agents not dict raises ValueError", test_agents_not_dict, ValueError)
+    results.test("workflows not dict raises ValueError", test_workflows_not_dict, ValueError)
 
     return results.summary()
 
@@ -352,10 +352,10 @@ def test_integration():
             tmpdir = Path(tmpdir)
 
             # Create config file
-            config_file = tmpdir / "agents.yaml"
+            config_file = tmpdir / "ai-workflows.yaml"
             config_file.write_text(
                 """
-agents:
+workflows:
   consistency_checker:
     config:
       glossary_path: reference/glossary.yaml
@@ -375,7 +375,7 @@ quality: High standards
 
             # Load config
             config = load_config(str(config_file))
-            glossary_path_rel = config["agents"]["consistency_checker"]["config"]["glossary_path"]
+            glossary_path_rel = config["workflows"]["consistency_checker"]["config"]["glossary_path"]
 
             # Resolve glossary path relative to config directory
             glossary_path = tmpdir / glossary_path_rel
@@ -400,7 +400,7 @@ quality: High standards
 def main():
     """Run all test suites."""
     print("\n" + "=" * 70)
-    print("agents.config Test Suite")
+    print("ai_workflows.config Test Suite")
     print("=" * 70)
 
     all_passed = True

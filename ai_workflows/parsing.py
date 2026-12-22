@@ -1,6 +1,6 @@
 """
-Heading extraction utility, shared across agents that need markdown
-structure: the SEO optimizer (hierarchy) and the alt text generator
+Heading extraction utility, shared across workflows that need markdown
+structure: the headings check (hierarchy) and the alt text suggestion
 (section-bounded context, breadcrumbs).
 
 Parses ATX-style Markdown headings (`#` through `######`) with hierarchy
@@ -12,7 +12,7 @@ are not detected — this project's docs use ATX headings exclusively.
 import re
 from typing import List
 
-from agents.documents import HeadingNode
+from ai_workflows.documents import HeadingNode
 
 _ATX_HEADING = re.compile(r'^(#{1,6})\s+(.+?)\s*#*\s*$')
 
@@ -21,8 +21,8 @@ def is_in_code_block(lines: List[str], line_number: int) -> bool:
     """
     Check if a line is inside a multiline code block (``` ... ```).
 
-    Public (not agent-specific): used by parse_headings_from_markdown here
-    and by agents/alt_text_finder.py to skip image references inside code
+    Public (not workflow-specific): used by parse_headings_from_markdown here
+    and by ai_workflows/alt_text_finder.py to skip image references inside code
     fences, so image detection doesn't reimplement fence-counting.
 
     Args:

@@ -18,7 +18,7 @@ Design principles:
 import re
 from typing import List, Dict, Set, Tuple
 
-from agents.documents import DocumentInput, Candidate
+from ai_workflows.documents import DocumentInput, Candidate
 
 
 def is_in_code_block(lines: List[str], line_number: int) -> bool:

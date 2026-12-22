@@ -1,5 +1,5 @@
 """
-Test suite for agents.scan module.
+Test suite for ai_workflows.scan module.
 
 This test file verifies production-ready behavior:
 - Happy path: valid directory scanning with glob patterns
@@ -15,11 +15,11 @@ import sys
 import tempfile
 from pathlib import Path
 
-# Add agents/ to path so we can import scan module
+# Add ai_workflows/ to path so we can import scan module
 sys.path.insert(0, str(Path(__file__).parent))
 
-from agents.scan import scan_docs
-from agents.documents import DocumentInput
+from ai_workflows.scan import scan_docs
+from ai_workflows.documents import DocumentInput
 
 
 # ============================================================================
@@ -572,7 +572,7 @@ def test_integration():
 def main():
     """Run all test suites."""
     print("\n" + "=" * 70)
-    print("agents.scan Test Suite")
+    print("ai_workflows.scan Test Suite")
     print("=" * 70)
 
     all_passed = True

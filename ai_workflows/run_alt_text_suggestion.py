@@ -1,27 +1,27 @@
 """
-Entry point for the alt text generator agent.
+Entry point for the alt text suggestion workflow.
 
-ARCHITECTURE (agents/ALT_TEXT_ARCHITECTURE.md):
+ARCHITECTURE (ai_workflows/ALT_TEXT_ARCHITECTURE.md):
   Load config → Scan docs → Detect/classify images → Verify with Groq
     vision (one call per "generate" image) → Format output
 
-Mirrors agents/run_seo_optimizer.py's structure and phase numbering so
+Mirrors ai_workflows/run_headings_check.py's structure and phase numbering so
 all three entry points stay easy to compare.
 
-Note on artifacts: agents.yaml's `output` block (artifact_name,
-severity_threshold, ...) is shared across agents rather than per-agent.
+Note on artifacts: ai-workflows.yaml's `output` block (artifact_name,
+severity_threshold, ...) is shared across workflows rather than per-workflow.
 This entry point reuses `output.severity_threshold`... except AltTextIssue
 has no severity concept, so it's accepted by the formatters for registry
-signature compatibility only (see agents/output.py) and has no filtering
-effect here. Writes its own files under a distinct "agent-alt-text-report"
-name (hardcoded here) so it doesn't collide with the other two agents'
+signature compatibility only (see ai_workflows/output.py) and has no filtering
+effect here. Writes its own files under a distinct "alt-text-suggestion-report"
+name (hardcoded here) so it doesn't collide with the other two workflows'
 artifacts.
 
 PHASE ROADMAP:
-   Phase 1: scan_docs() - reused from agents/scan.py ✓
+   Phase 1: scan_docs() - reused from ai_workflows/scan.py ✓
    Phase 2: find_alt_text_candidates() - classify + section-bounded context ✓
    Phase 3: generate_alt_text() - Groq vision, one call per image ✓
-   Phase 4: format_report() - reused from agents/output.py's registry ✓
+   Phase 4: format_report() - reused from ai_workflows/output.py's registry ✓
 """
 
 import sys
@@ -31,16 +31,16 @@ from typing import List
 from dotenv import load_dotenv
 load_dotenv()  # Load .env file
 
-# Add parent directory to path so we can import agents module
+# Add parent directory to path so we can import workflows module
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from agents.config import load_config
-from agents.scan import scan_docs
-from agents.parsing import parse_headings_from_markdown
-from agents.alt_text_finder import find_alt_text_candidates, resolve_decorative_paths
-from agents.alt_text_verifier import generate_alt_text
-from agents.output import format_report
-from agents.documents import AltTextIssue, AltTextReport
+from ai_workflows.config import load_config
+from ai_workflows.scan import scan_docs
+from ai_workflows.parsing import parse_headings_from_markdown
+from ai_workflows.alt_text_finder import find_alt_text_candidates, resolve_decorative_paths
+from ai_workflows.alt_text_verifier import generate_alt_text
+from ai_workflows.output import format_report
+from ai_workflows.documents import AltTextIssue, AltTextReport
 
 
 # ============================================================================
@@ -89,11 +89,11 @@ def format_output(
 
 def main():
     """
-    Orchestrate the alt text generator workflow.
+    Orchestrate the alt text suggestion workflow.
 
     Workflow:
-    1. Load agents.yaml (discover config: decorative_paths, context_word_cap)
-    2. Scan documentation files (reuses agents/scan.py)
+    1. Load ai-workflows.yaml (discover config: decorative_paths, context_word_cap)
+    2. Scan documentation files (reuses ai_workflows/scan.py)
     3. Per document: parse headings, classify every image reference
     4. Verify "generate"-classified images with Groq vision, ONE call per image
     5. Format and write report
@@ -104,20 +104,20 @@ def main():
       or an error occurs
     """
     repo_root = Path(__file__).parent.parent
-    config_path = repo_root / "agents.yaml"
+    config_path = repo_root / "ai-workflows.yaml"
     docs_root = repo_root / "docs"
 
-    print(f"[alt-text-generator] Starting alt text check")
-    print(f"[alt-text-generator] Repo root: {repo_root}")
+    print(f"[alt-text-suggestion] Starting alt text check")
+    print(f"[alt-text-suggestion] Repo root: {repo_root}")
     print()
 
     # ========================================================================
-    # Step 1: Load configuration (agents.yaml)
+    # Step 1: Load configuration (ai-workflows.yaml)
     # ========================================================================
-    print("[config] Loading agents.yaml...")
+    print("[config] Loading ai-workflows.yaml...")
     try:
         config = load_config(str(config_path))
-        print(f"[config] ✓ Loaded agents.yaml")
+        print(f"[config] ✓ Loaded ai-workflows.yaml")
     except FileNotFoundError as e:
         print(f"[config] ✗ {e}", file=sys.stderr)
         sys.exit(1)
@@ -125,7 +125,7 @@ def main():
         print(f"[config] ✗ Validation error: {e}", file=sys.stderr)
         sys.exit(1)
 
-    alt_text_config = config["agents"]["alt_text_generator"]
+    alt_text_config = config["workflows"]["alt_text_suggestion"]
     sources = alt_text_config.get("sources", [])
     inner_config = alt_text_config.get("config", {})
     exclude_markers = inner_config.get("exclude_markers", [])
@@ -138,7 +138,7 @@ def main():
     print()
 
     # ========================================================================
-    # Step 2: Scan documentation (Phase 1, reused from agents/scan.py)
+    # Step 2: Scan documentation (Phase 1, reused from ai_workflows/scan.py)
     # ========================================================================
     print("[phase-1] Scanning documentation with glob patterns and markers...")
     try:
@@ -188,7 +188,7 @@ def main():
 
     output_config = config.get("output", {})
     severity_threshold = output_config.get("severity_threshold", "info")
-    artifact_name = "agent-alt-text-report"
+    artifact_name = "alt-text-suggestion-report"
     rendered = format_report(
         report,
         formats=["alt_text_json", "alt_text_markdown"],

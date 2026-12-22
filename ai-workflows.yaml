@@ -1,12 +1,12 @@
-# agents.yaml - Discovery and Configuration
-# Single source of truth for agent orchestration
+# ai-workflows.yaml - Discovery and Configuration
+# Single source of truth for workflow orchestration
 # PRINCIPLES:
 # - Explicit opt-in: only listed files are checked
 # - Negation: use ! prefix to exclude patterns
-# - Markers: # --no-{agent-name} at file top skips entire file
-# - Glossary: per-agent reference data (paths specified here)
+# - Markers: # --no-{workflow-name} at file top skips entire file
+# - Glossary: per-workflow reference data (paths specified here)
 
-agents:
+workflows:
   consistency_checker:
     enabled: true
     description: "Validates terminology against glossary"
@@ -14,16 +14,16 @@ agents:
     # Patterns are relative to docs/ root
     sources:
       - "**/*.md"                               # Catch-all: all markdown in docs/
-      - "!generated/**/*.md"                    # Exclude auto-generated
+      - "!generated/**/*.md"                     # Reserved: excludes docs/generated/ once API reference generation lands (not yet present)
     config:
       glossary_path: "reference/glossary.yaml"
       exclude_markers:
         - "# --no-consistency-check"            # Must appear at the top of the file (file-level only)
     
-  alt_text_generator:
+  alt_text_suggestion:
     enabled: true
     description: "Generates alt text for images missing it"
-    # Sources are relative to docs/ root, same two-pass glob as the other agents
+    # Sources are relative to docs/ root, same two-pass glob as the other workflows
     sources:
       - "**/*.md"
     config:
@@ -33,26 +33,26 @@ agents:
         - "# --no-alt-text"
       context_word_cap: 200          # section-bounded context trimmed to this length
     
-  seo_optimizer:
+  headings_check:
     enabled: true
     description: "Validates heading hierarchy and clarity"
     # Sources are relative to docs/ root, same two-pass glob as consistency_checker
     sources:
       - "**/*.md"
-      - "!generated/**/*.md"
+      - "!generated/**/*.md"                   # Reserved: excludes docs/generated/ once API reference generation lands (not yet present)
     config:
       hierarchy_rules:
         require_h1: false                       # Zensical renders frontmatter `title` as H1; body headings start at H2
-        allow_h1_skip: false                    # H1 -> H3 (skipping H2) is a violation
-        allow_h2_skip: false                    # H2 -> H4 (skipping H3) is a violation
-        max_nesting_depth: 4                     # Flag H5/H6 as excessive nesting
+        allow_h1_skip: false                    # H1 -> H3 (skipping H2): markdownlint's MD001 flags this; false means we still report it
+        allow_h2_skip: false                    # H2 -> H4 (skipping H3): same, one level down. markdownlint has no per-level exceptions, so this filter lives in ai_workflows/headings_check.py
+        max_nesting_depth: 4                     # Flag H5/H6 as excessive nesting (no markdownlint rule covers this; detected in ai_workflows/headings_check.py)
       clarity_threshold: 40                     # Score 0-100; below this, Groq flags "low_clarity"
       exclude_markers:
-        - "# --no-seo-check"
+        - "# --no-headings-check"
 
 # Output settings (post-build artifact configuration)
 output:
-  artifact_name: "agent-qa-report"
+  artifact_name: "consistency-check-report"
   format: "github-actions"                     # Supported: github-action, s3, local
   include_line_numbers: true
   severity_threshold: "info"                   # Report all issues: info, warning, and error

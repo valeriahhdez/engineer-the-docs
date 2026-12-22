@@ -1,5 +1,5 @@
 """
-Test suite for agents.output module.
+Test suite for ai_workflows.output module.
 
 This test file verifies production-ready behavior:
 - JSON formatter: valid JSON, correct metadata, severity filtering
@@ -13,16 +13,16 @@ import json
 import sys
 from pathlib import Path
 
-# Add agents/ to path
+# Add ai_workflows/ to path
 sys.path.insert(0, str(Path(__file__).parent))
 
-from agents.output import (
+from ai_workflows.output import (
     format_json,
     format_markdown,
     format_report,
     filter_by_severity,
 )
-from agents.documents import ConsistencyIssue, ConsistencyReport
+from ai_workflows.documents import ConsistencyIssue, ConsistencyReport
 
 
 # ============================================================================
@@ -294,7 +294,7 @@ def test_format_report_dispatch():
 def main():
     """Run all test suites."""
     print("\n" + "=" * 70)
-    print("agents.output Test Suite")
+    print("ai_workflows.output Test Suite")
     print("=" * 70)
 
     all_passed = True

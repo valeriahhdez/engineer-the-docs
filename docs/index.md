@@ -9,7 +9,7 @@ hide:
 <div class="hero-container">
   <div class="hero-content">
     <h1>Engineer the docs</h1>
-    <p>Learn technical writing for the AI-first era: Designing, prompting, and governing AI documentation pipelines.</p>
+    <p>Technical writing for the AI-first era: designing, prompting, and governing AI-assisted documentation pipelines.</p>
     <a href="{url}" class="md-button">Start your journey</a>
   </div>
   <div class="hero-image">
@@ -23,7 +23,7 @@ hide:
     <img src="assets/images/icons/play-circle-dark.svg" class="card-icon icon-dark" alt="Play symbol card image">
     <img src="assets/images/icons/play-circle-light.svg" class="card-icon icon-light" alt="Play symbol card image">
     <div class="card-content">
-      <div class="card-title">Start with the foundations</div>
+      <div class="card-title">Learn the foundations</div>
       <div class="card-description">Learn docs-as-code workflows, CI/CD pipelines, and DocOps practices.</div>
     </div>
   </a>

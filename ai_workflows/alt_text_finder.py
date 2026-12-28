@@ -12,11 +12,11 @@ Also handles two checks that happen before classification:
 - Broken references (file doesn't exist) -> a separate issue type
   (AltTextIssue with source='broken_reference'), no LLM call.
 
-Design principles (mirrors agents/candidate_finder.py and
-agents/seo_optimizer.py):
+Design principles (mirrors ai_workflows/candidate_finder.py and
+ai_workflows/headings_check.py):
 - Deterministic: exact line numbers, no LLM guessing
 - Transparent: classify before spending a Groq call
-- Reuses agents.parsing.parse_headings_from_markdown / is_in_code_block
+- Reuses ai_workflows.parsing.parse_headings_from_markdown / is_in_code_block
   rather than reimplementing heading or fence detection
 """
 
@@ -25,8 +25,8 @@ from glob import glob
 from pathlib import Path
 from typing import List, Set, Tuple
 
-from agents.documents import AltTextCandidate, AltTextIssue, DocumentInput, HeadingNode
-from agents.parsing import is_in_code_block
+from ai_workflows.documents import AltTextCandidate, AltTextIssue, DocumentInput, HeadingNode
+from ai_workflows.parsing import is_in_code_block
 
 _IMAGE_REF = re.compile(r'!\[([^\]]*)\]\(([^)]+)\)')
 _IMAGE_REF_ANY = re.compile(r'!\[[^\]]*\]\([^)]*\)')
@@ -101,17 +101,17 @@ def normalize_to_docs_root(abs_path: Path, docs_root: Path) -> str:
 
 def resolve_decorative_paths(decorative_patterns: List[str], docs_root: Path) -> Set[str]:
     """
-    Expand agents.yaml's decorative_paths globs into a set of docs_root-
+    Expand ai-workflows.yaml's decorative_paths globs into a set of docs_root-
     relative paths, via the real filesystem.
 
     Uses glob.glob(..., recursive=True) — the same mechanism
-    agents/scan.py already uses for source patterns — rather than a
+    ai_workflows/scan.py already uses for source patterns — rather than a
     hand-rolled string matcher, so `**` behaves identically to every
     other glob pattern in this project.
 
     Args:
-        decorative_patterns: Glob patterns from agents.yaml's
-            alt_text_generator.config.decorative_paths, relative to docs/
+        decorative_patterns: Glob patterns from ai-workflows.yaml's
+            alt_text_suggestion.config.decorative_paths, relative to docs/
         docs_root: Absolute path to the docs/ directory
 
     Returns:
@@ -228,7 +228,7 @@ def extract_section_context(
         doc: The document the image belongs to
         headings: This document's headings (from parse_headings_from_markdown)
         image_line: 1-indexed line number of the image reference
-        word_cap: Max words to keep (agents.yaml's context_word_cap)
+        word_cap: Max words to keep (ai-workflows.yaml's context_word_cap)
 
     Returns:
         (heading_breadcrumb, context_text) — breadcrumb is "" if the
@@ -277,12 +277,12 @@ def find_alt_text_candidates(
         headings: This document's headings (from parse_headings_from_markdown)
         docs_root: Absolute path to the docs/ directory
         decorative_paths: Resolved decorative path set (resolve_decorative_paths())
-        context_word_cap: Max words for extracted context (agents.yaml)
+        context_word_cap: Max words for extracted context (ai-workflows.yaml)
 
     Returns:
         (candidates, broken_issues, total_images) — candidates are
         "generate"-classified images ready for Phase 3 (Groq verification,
-        agents/alt_text_verifier.py); broken_issues are already-finalized
+        ai_workflows/alt_text_verifier.py); broken_issues are already-finalized
         AltTextIssue objects for broken references (source='broken_reference'),
         no LLM call; total_images is every image reference found (including
         has_alt/decorative/external ones that were classified and skipped),

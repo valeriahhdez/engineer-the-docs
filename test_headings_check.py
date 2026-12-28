@@ -1,31 +1,33 @@
 """
-Test suite for the SEO heading optimizer agent:
-agents.parsing, agents.seo_optimizer, agents.seo_verifier, and the
-seo_json/seo_markdown formatters in agents.output.
+Test suite for the headings check workflow:
+ai_workflows.parsing, ai_workflows.headings_check, ai_workflows.headings_verifier, and the
+headings_json/headings_markdown formatters in ai_workflows.output.
 
 This test file verifies production-ready behavior:
 - Heading extraction: nesting, parent tracking, code block skipping
 - Hierarchy violation detection: require_h1, skip rules, max nesting depth
 - Groq batching payload shape (pure function, no network)
 - Graceful degradation when GROQ_API_KEY is unavailable (real, unmocked)
-- SeoReport formatter table rendering, escaping, and empty-state handling
+- HeadingReport formatter table rendering, escaping, and empty-state handling
 
-Run with: python test_seo_optimizer.py
+Run with: python test_headings_check.py
 """
 
 import json
 import os
 import sys
+import tempfile
 from pathlib import Path
 
-# Add agents/ to path
+# Add ai_workflows/ to path
 sys.path.insert(0, str(Path(__file__).parent))
 
-from agents.parsing import parse_headings_from_markdown
-from agents.seo_optimizer import detect_hierarchy_violations
-from agents.seo_verifier import build_seo_payload, verify_seo_with_groq
-from agents.output import format_seo_json, format_seo_markdown
-from agents.documents import HeadingNode, SeoHierarchyIssue, SeoIssue, SeoReport
+from ai_workflows.parsing import parse_headings_from_markdown
+from ai_workflows.headings_check import detect_hierarchy_violations
+from ai_workflows.headings_verifier import build_headings_payload, verify_headings_with_groq
+from ai_workflows.output import format_headings_json, format_headings_markdown
+from ai_workflows.markdownlint_bridge import load_md001_violations
+from ai_workflows.documents import HeadingNode, HeadingHierarchyIssue, HeadingIssue, HeadingReport
 
 
 # ============================================================================
@@ -92,10 +94,10 @@ def make_hierarchy_issue(**overrides):
         reasoning="H1 is followed by H3; expected H2.",
     )
     fields.update(overrides)
-    return SeoHierarchyIssue(**fields)
+    return HeadingHierarchyIssue(**fields)
 
 
-def make_seo_issue(severity="warning", **overrides):
+def make_heading_issue(severity="warning", **overrides):
     fields = dict(
         file_path="docs/test.md",
         line_number=5,
@@ -108,28 +110,28 @@ def make_seo_issue(severity="warning", **overrides):
         suggested_fix="Insert an H2 section before this heading.",
     )
     fields.update(overrides)
-    return SeoIssue(**fields)
+    return HeadingIssue(**fields)
 
 
-def make_seo_report(issues=None, headings_analyzed=5):
+def make_heading_report(issues=None, headings_analyzed=5):
     issues = issues or []
-    return SeoReport(
+    return HeadingReport(
         status="fail" if issues else "pass",
         issues_found=len(issues),
         issues=issues,
         headings_analyzed=headings_analyzed,
         files_scanned=1,
-        summary="SEO check summary",
+        summary="Headings check summary",
     )
 
 
 # ============================================================================
-# Test Cases: Heading Parsing (agents/parsing.py)
+# Test Cases: Heading Parsing (ai_workflows/parsing.py)
 # ============================================================================
 
 
 def test_heading_parsing():
-    print("\n[test_seo] Testing heading extraction")
+    print("\n[test_headings] Testing heading extraction")
     print("-" * 70)
 
     results = TestResult()
@@ -208,12 +210,12 @@ def test_heading_parsing():
 
 
 # ============================================================================
-# Test Cases: Hierarchy Violation Detection (agents/seo_optimizer.py)
+# Test Cases: Hierarchy Violation Detection (ai_workflows/headings_check.py)
 # ============================================================================
 
 
 def test_hierarchy_violations():
-    print("[test_seo] Testing hierarchy violation detection")
+    print("[test_headings] Testing hierarchy violation detection")
     print("-" * 70)
 
     results = TestResult()
@@ -248,18 +250,28 @@ def test_hierarchy_violations():
 
     results.test("Missing H1 is not flagged when require_h1 is disabled", test_missing_h1_allowed_when_rule_disabled)
 
-    def test_h1_skip_disallowed_by_default():
+    def test_h1_skip_flagged_when_markdownlint_reports_it():
+        # Skip detection itself comes from markdownlint's MD001 rule now
+        # (ai_workflows/markdownlint_bridge.py) — this function's job is just
+        # deciding whether hierarchy_rules permits the skip markdownlint
+        # already flagged. md001_lines={2} simulates markdownlint having
+        # flagged the heading at line 2.
         headings = [
             make_heading(level=1, text="Installation", line_number=1, parent_heading=None),
             make_heading(level=3, text="Docker Setup", line_number=2, parent_heading=None),
         ]
-        violations = detect_hierarchy_violations(headings, {"require_h1": True})
+        violations = detect_hierarchy_violations(
+            headings, {"require_h1": True}, md001_lines={2}
+        )
         skip_violations = [v for v in violations if v.issue_type == "h1_skip"]
         assert len(skip_violations) == 1
         assert skip_violations[0].expected_level == 2
         return violations
 
-    results.test("H1 -> H3 skip is flagged by default", test_h1_skip_disallowed_by_default)
+    results.test(
+        "H1 -> H3 skip is flagged when markdownlint's MD001 reports it",
+        test_h1_skip_flagged_when_markdownlint_reports_it,
+    )
 
     def test_h1_skip_allowed_when_configured():
         headings = [
@@ -267,13 +279,35 @@ def test_hierarchy_violations():
             make_heading(level=3, text="Docker Setup", line_number=2, parent_heading=None),
         ]
         violations = detect_hierarchy_violations(
-            headings, {"require_h1": True, "allow_h1_skip": True}
+            headings, {"require_h1": True, "allow_h1_skip": True}, md001_lines={2}
         )
         skip_violations = [v for v in violations if v.issue_type == "h1_skip"]
         assert skip_violations == []
         return violations
 
-    results.test("H1 -> H3 skip is not flagged when allow_h1_skip is true", test_h1_skip_allowed_when_configured)
+    results.test(
+        "H1 -> H3 skip is not flagged when allow_h1_skip is true, even if markdownlint reports it",
+        test_h1_skip_allowed_when_configured,
+    )
+
+    def test_skip_not_flagged_without_markdownlint_data():
+        # Without md001_lines (markdownlint didn't run this pass), this
+        # function does not re-detect the skip itself — that duplicated
+        # markdownlint's MD001 rule and was removed. require_h1 and
+        # max_nesting_depth are independent checks and still run.
+        headings = [
+            make_heading(level=1, text="Installation", line_number=1, parent_heading=None),
+            make_heading(level=3, text="Docker Setup", line_number=2, parent_heading=None),
+        ]
+        violations = detect_hierarchy_violations(headings, {"require_h1": True})
+        skip_violations = [v for v in violations if v.issue_type == "h1_skip"]
+        assert skip_violations == []
+        return violations
+
+    results.test(
+        "H1 -> H3 skip is not flagged when no markdownlint data is supplied",
+        test_skip_not_flagged_without_markdownlint_data,
+    )
 
     def test_max_nesting_depth_exceeded():
         headings = [
@@ -297,12 +331,93 @@ def test_hierarchy_violations():
 
 
 # ============================================================================
-# Test Cases: Groq Payload Building (agents/seo_verifier.py, no network)
+# Test Cases: markdownlint JSON Bridge (ai_workflows/markdownlint_bridge.py)
 # ============================================================================
 
 
-def test_seo_payload_building():
-    print("[test_seo] Testing Groq payload building")
+def test_markdownlint_bridge():
+    print("[test_headings] Testing markdownlint MD001 JSON bridge")
+    print("-" * 70)
+
+    results = TestResult()
+
+    def write_temp_json(entries):
+        fd, path = tempfile.mkstemp(suffix=".json")
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(entries, f)
+        return path
+
+    def test_missing_file_returns_none():
+        result = load_md001_violations("/nonexistent/path/does-not-exist.json")
+        assert result is None
+        return result
+
+    results.test(
+        "Missing JSON file returns None (so callers can say detection didn't run)",
+        test_missing_file_returns_none,
+    )
+
+    def test_filters_to_md001_only():
+        path = write_temp_json(
+            [
+                {"fileName": "docs/test.md", "lineNumber": 5, "ruleNames": ["MD001", "heading-increment"]},
+                {"fileName": "docs/test.md", "lineNumber": 9, "ruleNames": ["MD009", "no-trailing-spaces"]},
+            ]
+        )
+        try:
+            result = load_md001_violations(path)
+            assert result == {"test.md": {5}}
+            return result
+        finally:
+            os.remove(path)
+
+    results.test(
+        "Only MD001 entries are kept; other rules are ignored",
+        test_filters_to_md001_only,
+    )
+
+    def test_strips_docs_prefix():
+        path = write_temp_json(
+            [{"fileName": "docs/posts/2026/log-entry-5.md", "lineNumber": 12, "ruleNames": ["MD001"]}]
+        )
+        try:
+            result = load_md001_violations(path, docs_prefix="docs/")
+            assert result == {"posts/2026/log-entry-5.md": {12}}
+            return result
+        finally:
+            os.remove(path)
+
+    results.test(
+        "docs/ prefix is stripped to match DocumentInput.file_path",
+        test_strips_docs_prefix,
+    )
+
+    def test_malformed_json_returns_none():
+        fd, path = tempfile.mkstemp(suffix=".json")
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write("{not valid json")
+        try:
+            result = load_md001_violations(path)
+            assert result is None
+            return result
+        finally:
+            os.remove(path)
+
+    results.test(
+        "Malformed JSON returns None rather than raising",
+        test_malformed_json_returns_none,
+    )
+
+    return results.summary()
+
+
+# ============================================================================
+# Test Cases: Groq Payload Building (ai_workflows/headings_verifier.py, no network)
+# ============================================================================
+
+
+def test_heading_payload_building():
+    print("[test_headings] Testing Groq payload building")
     print("-" * 70)
 
     results = TestResult()
@@ -310,7 +425,7 @@ def test_seo_payload_building():
     def test_payload_includes_headings_and_violations():
         headings = [make_heading()]
         violations = [make_hierarchy_issue()]
-        prompt = build_seo_payload(headings, violations, clarity_threshold=40)
+        prompt = build_headings_payload(headings, violations, clarity_threshold=40)
         # Payload is embedded as a JSON blob inside the prompt text
         assert "Installation" in prompt
         assert "h1_skip" in prompt
@@ -322,7 +437,7 @@ def test_seo_payload_building():
     def test_payload_is_valid_json_embedded():
         headings = [make_heading()]
         violations = []
-        prompt = build_seo_payload(headings, violations, clarity_threshold=40)
+        prompt = build_headings_payload(headings, violations, clarity_threshold=40)
         # Extract the embedded JSON block (between the first '{' and its matching close)
         start = prompt.index("{")
         end = prompt.rindex("}", 0, prompt.index("Please verify")) + 1
@@ -337,12 +452,12 @@ def test_seo_payload_building():
 
 
 # ============================================================================
-# Test Cases: Graceful Degradation (agents/seo_verifier.py, real/unmocked)
+# Test Cases: Graceful Degradation (ai_workflows/headings_verifier.py, real/unmocked)
 # ============================================================================
 
 
 def test_groq_fallback():
-    print("[test_seo] Testing graceful degradation when Groq is unavailable")
+    print("[test_headings] Testing graceful degradation when Groq is unavailable")
     print("-" * 70)
 
     results = TestResult()
@@ -352,7 +467,7 @@ def test_groq_fallback():
         try:
             headings = [make_heading()]
             violations = [make_hierarchy_issue()]
-            issues = verify_seo_with_groq("docs/test.md", headings, violations, clarity_threshold=40)
+            issues = verify_headings_with_groq("docs/test.md", headings, violations, clarity_threshold=40)
             assert len(issues) == 1
             assert issues[0].severity == "warning"
             assert issues[0].issue_type == "hierarchy_violation"
@@ -368,7 +483,7 @@ def test_groq_fallback():
     )
 
     def test_no_headings_short_circuits():
-        issues = verify_seo_with_groq("docs/empty.md", [], [], clarity_threshold=40)
+        issues = verify_headings_with_groq("docs/empty.md", [], [], clarity_threshold=40)
         assert issues == []
         return issues
 
@@ -378,25 +493,25 @@ def test_groq_fallback():
 
 
 # ============================================================================
-# Test Cases: Model Validation (agents/documents.py)
+# Test Cases: Model Validation (ai_workflows/documents.py)
 # ============================================================================
 
 
-def test_seo_models():
-    print("[test_seo] Testing SEO Pydantic models")
+def test_heading_models():
+    print("[test_headings] Testing heading Pydantic models")
     print("-" * 70)
 
     results = TestResult()
 
-    def test_seo_issue_optional_parent():
-        issue = make_seo_issue(parent_heading=None)
+    def test_heading_issue_optional_parent():
+        issue = make_heading_issue(parent_heading=None)
         assert issue.parent_heading is None
         return issue
 
-    results.test("SeoIssue.parent_heading accepts None (top-level headings)", test_seo_issue_optional_parent)
+    results.test("HeadingIssue.parent_heading accepts None (top-level headings)", test_heading_issue_optional_parent)
 
-    def test_seo_issue_suggested_fix_defaults_empty():
-        issue = SeoIssue(
+    def test_heading_issue_suggested_fix_defaults_empty():
+        issue = HeadingIssue(
             file_path="docs/test.md",
             line_number=1,
             heading_level=1,
@@ -408,72 +523,72 @@ def test_seo_models():
         assert issue.suggested_fix == ""
         return issue
 
-    results.test("SeoIssue.suggested_fix defaults to empty string", test_seo_issue_suggested_fix_defaults_empty)
+    results.test("HeadingIssue.suggested_fix defaults to empty string", test_heading_issue_suggested_fix_defaults_empty)
 
-    def test_seo_report_status_derivation():
-        report = make_seo_report([make_seo_issue()])
+    def test_heading_report_status_derivation():
+        report = make_heading_report([make_heading_issue()])
         assert report.status == "fail"
-        empty_report = make_seo_report([])
+        empty_report = make_heading_report([])
         assert empty_report.status == "pass"
         return report
 
-    results.test("SeoReport status reflects presence of issues", test_seo_report_status_derivation)
+    results.test("HeadingReport status reflects presence of issues", test_heading_report_status_derivation)
 
     return results.summary()
 
 
 # ============================================================================
-# Test Cases: Output Formatters (agents/output.py)
+# Test Cases: Output Formatters (ai_workflows/output.py)
 # ============================================================================
 
 
-def test_seo_output_formatters():
-    print("[test_seo] Testing SEO output formatters")
+def test_heading_output_formatters():
+    print("[test_headings] Testing headings output formatters")
     print("-" * 70)
 
     results = TestResult()
 
     def test_json_formatter():
-        report = make_seo_report([make_seo_issue()])
-        rendered = format_seo_json(report)
+        report = make_heading_report([make_heading_issue()])
+        rendered = format_headings_json(report)
         parsed = json.loads(rendered)
         assert parsed["status"] == "fail"
         assert parsed["issues_shown"] == 1
         return parsed
 
-    results.test("format_seo_json produces valid JSON with issues_shown", test_json_formatter)
+    results.test("format_headings_json produces valid JSON with issues_shown", test_json_formatter)
 
     def test_markdown_table_renders():
-        report = make_seo_report([make_seo_issue()])
-        rendered = format_seo_markdown(report)
+        report = make_heading_report([make_heading_issue()])
+        rendered = format_headings_markdown(report)
         assert "| File | Line | Heading |" in rendered
         assert "Docker Setup" in rendered
         assert "Insert an H2 section" in rendered
         return rendered
 
-    results.test("format_seo_markdown renders a table with suggested fixes", test_markdown_table_renders)
+    results.test("format_headings_markdown renders a table with suggested fixes", test_markdown_table_renders)
 
     def test_markdown_empty_state():
-        report = make_seo_report([])
-        rendered = format_seo_markdown(report)
+        report = make_heading_report([])
+        rendered = format_headings_markdown(report)
         assert "No issues" in rendered
         assert "|" not in rendered
         return rendered
 
-    results.test("format_seo_markdown skips the table when there are no issues", test_markdown_empty_state)
+    results.test("format_headings_markdown skips the table when there are no issues", test_markdown_empty_state)
 
     def test_markdown_escapes_pipes():
-        issue = make_seo_issue(suggested_fix="Use `a | b` instead")
-        report = make_seo_report([issue])
-        rendered = format_seo_markdown(report)
+        issue = make_heading_issue(suggested_fix="Use `a | b` instead")
+        report = make_heading_report([issue])
+        rendered = format_headings_markdown(report)
         assert "\\|" in rendered
         return rendered
 
     results.test("Pipe characters in suggested_fix are escaped", test_markdown_escapes_pipes)
 
     def test_markdown_respects_severity_threshold():
-        report = make_seo_report([make_seo_issue(severity="info")])
-        rendered = format_seo_markdown(report, severity_threshold="error")
+        report = make_heading_report([make_heading_issue(severity="info")])
+        rendered = format_headings_markdown(report, severity_threshold="error")
         assert "No issues" in rendered
         return rendered
 
@@ -490,16 +605,17 @@ def test_seo_output_formatters():
 def main():
     """Run all test suites."""
     print("\n" + "=" * 70)
-    print("SEO heading optimizer Test Suite")
+    print("Headings Check Test Suite")
     print("=" * 70)
 
     all_passed = True
     all_passed &= test_heading_parsing()
     all_passed &= test_hierarchy_violations()
-    all_passed &= test_seo_payload_building()
+    all_passed &= test_markdownlint_bridge()
+    all_passed &= test_heading_payload_building()
     all_passed &= test_groq_fallback()
-    all_passed &= test_seo_models()
-    all_passed &= test_seo_output_formatters()
+    all_passed &= test_heading_models()
+    all_passed &= test_heading_output_formatters()
 
     if all_passed:
         print("✓ All tests passed!")

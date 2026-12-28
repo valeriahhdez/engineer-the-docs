@@ -1,5 +1,5 @@
 """
-Data models for document processing, consistency checking, and SEO heading
+Data models for document processing, consistency checking, and heading
 analysis.
 
 This module defines Pydantic models for:
@@ -7,8 +7,8 @@ This module defines Pydantic models for:
 - Candidate: Represents a flagged terminology variant found by Python regex
 - ConsistencyIssue: Represents a validated issue (after Groq verification)
 - HeadingNode: Represents a parsed markdown heading with hierarchy context
-- SeoHierarchyIssue: Represents a flagged heading violation found by Python
-- SeoIssue: Represents a validated SEO issue (after Groq verification)
+- HeadingHierarchyIssue: Represents a flagged heading violation found by Python
+- HeadingIssue: Represents a validated heading issue (after Groq verification)
 
 All models enforce strict validation and type safety for portfolio quality.
 """
@@ -84,7 +84,7 @@ class ConsistencyIssue(BaseModel):
 
 
 class ConsistencyReport(BaseModel):
-    """Structured output from consistency checker agent."""
+    """Structured output from consistency checker workflow."""
 
     status: str = Field(
         ...,
@@ -131,7 +131,7 @@ class HeadingNode(BaseModel):
             "Full ancestor chain (outermost first), e.g. ['Database Architecture', "
             "'Performance Tuning'] for a heading nested two levels deep. Empty for "
             "top-level headings. Superset of parent_heading (its last element), "
-            "added for multi-level breadcrumbs (alt text agent)."
+            "added for multi-level breadcrumbs (alt text workflow)."
         )
     )
 
@@ -139,7 +139,7 @@ class HeadingNode(BaseModel):
         strict = True
 
 
-class SeoHierarchyIssue(BaseModel):
+class HeadingHierarchyIssue(BaseModel):
     """Represents a flagged heading hierarchy violation found by Python (no severity yet)."""
 
     issue_type: str = Field(
@@ -159,8 +159,8 @@ class SeoHierarchyIssue(BaseModel):
         strict = True
 
 
-class SeoIssue(BaseModel):
-    """Represents a validated SEO issue (after Groq verification)."""
+class HeadingIssue(BaseModel):
+    """Represents a validated heading issue (after Groq verification)."""
 
     file_path: str = Field(..., description="Relative path to checked file")
     line_number: int = Field(..., description="1-indexed line number of the heading")
@@ -179,12 +179,12 @@ class SeoIssue(BaseModel):
         strict = True
 
 
-class SeoReport(BaseModel):
-    """Structured output from the SEO heading optimizer agent."""
+class HeadingReport(BaseModel):
+    """Structured output from the headings check workflow."""
 
     status: str = Field(..., description="'pass' or 'fail'")
-    issues_found: int = Field(..., description="Count of SEO issues")
-    issues: List[SeoIssue] = Field(default_factory=list, description="List of specific issues")
+    issues_found: int = Field(..., description="Count of heading issues")
+    issues: List[HeadingIssue] = Field(default_factory=list, description="List of specific issues")
     headings_analyzed: int = Field(..., description="Count of headings evaluated")
     files_scanned: int = Field(..., description="Count of documentation files")
     summary: str = Field(..., description="Human-readable summary")
@@ -198,7 +198,7 @@ class AltTextCandidate(BaseModel):
     Represents an image classified as needing generated alt text (Phase 2
     output, before Groq verification). Not in ALT_TEXT_ARCHITECTURE.md's
     "shape only" list — added to bridge Phase 2 -> Phase 3, mirroring
-    Candidate (consistency checker) and SeoHierarchyIssue (SEO optimizer).
+    Candidate (consistency checker) and HeadingHierarchyIssue (headings check).
     """
 
     file_path: str = Field(..., description="Relative path to the markdown file")
@@ -246,10 +246,10 @@ class AltTextIssue(BaseModel):
 
 class AltTextReport(BaseModel):
     """
-    Structured output from the alt text generator agent. Not in
+    Structured output from the alt text suggestion workflow. Not in
     ALT_TEXT_ARCHITECTURE.md's "shape only" list (which only specifies
-    AltTextIssue) — added to match every other agent's Report wrapper
-    (ConsistencyReport, SeoReport), consumed the same way by Phase 4/5.
+    AltTextIssue) — added to match every other workflow's Report wrapper
+    (ConsistencyReport, HeadingReport), consumed the same way by Phase 4/5.
     """
 
     status: str = Field(..., description="'pass' or 'fail'")

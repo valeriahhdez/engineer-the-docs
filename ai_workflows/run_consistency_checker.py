@@ -1,13 +1,13 @@
 """
-Entry point for the consistency checker agent.
+Entry point for the consistency checker workflow.
 
 ARCHITECTURE:
   Load config → Scan docs → Find candidates → Verify with Groq → Format output
 
 DISCOVERY and EXECUTION RULES:
-1. Markers: Agent-specific opt-outs (file-level only)
+1. Markers: Workflow-specific opt-outs (file-level only)
    - Markers: # --no-consistency-check at file top skips entire file
-   - Other agents use: # --no-alt-text, # --no-seo, etc.
+   - Other workflows use: # --no-alt-text, # --no-headings-check, etc.
    - One marker = one file skipped; no section-level exclusions (MVP)
 
 2. Globbing: sources use recursive glob syntax with negations
@@ -17,18 +17,18 @@ DISCOVERY and EXECUTION RULES:
    - Explicit file paths override glob rules
 
 3. Default behavior: OPT-IN (explicit config required)
-   - Only files listed in agents.yaml are checked
+   - Only files listed in ai-workflows.yaml are checked
    - Unlisted files never checked (cost control, intent clarity)
    - Markers only respected for files already in sources
 
-4. Config consolidation: agents.yaml is single source of truth
+4. Config consolidation: ai-workflows.yaml is single source of truth
    - discovery rules (sources, markers)
-   - agent assignment (which agents run)
-   - agent config (glossary_path, thresholds, etc.)
+   - workflow assignment (which workflows run)
+   - workflow config (glossary_path, thresholds, etc.)
    - Reference data (glossary.yaml, etc.) in separate files
 
 5. API outputs: Groq structured outputs (JSON mode)
-   - Agent returns Pydantic-validated JSON
+   - Workflow returns Pydantic-validated JSON
    - Step 4 receives clean, typed data
    - No parsing needed; no hallucination in output shape
 
@@ -42,7 +42,7 @@ PHASE ROADMAP:
    Phase 2 (COMPLETE): find_term_candidates() - Python regex pre-scan ✓
    Phase 3 (COMPLETE): verify_with_groq() - LLM semantic validation ✓
    Phase 4 (COMPLETE): format_output() - build ConsistencyReport ✓
-   Step 5 (COMPLETE): agents.output.format_report() - render JSON + Markdown ✓
+   Step 5 (COMPLETE): ai_workflows.output.format_report() - render JSON + Markdown ✓
 """
 
 import os
@@ -52,16 +52,16 @@ from typing import Dict, List
 from dotenv import load_dotenv
 load_dotenv()  # Load .env file
 
-# Add parent directory to path so we can import agents module
+# Add parent directory to path so we can import workflows module
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 # Import config loaders, document scanning, candidate finding, Groq verification, and data models
-from agents.config import load_config, load_glossary
-from agents.scan import scan_docs
-from agents.candidate_finder import find_term_candidates
-from agents.groq_verifier import verify_with_groq
-from agents.output import format_report
-from agents.documents import DocumentInput, ConsistencyReport, ConsistencyIssue, Candidate
+from ai_workflows.config import load_config, load_glossary
+from ai_workflows.scan import scan_docs
+from ai_workflows.candidate_finder import find_term_candidates
+from ai_workflows.groq_verifier import verify_with_groq
+from ai_workflows.output import format_report
+from ai_workflows.documents import DocumentInput, ConsistencyReport, ConsistencyIssue, Candidate
 
 
 
@@ -113,7 +113,7 @@ def main():
     Orchestrate the consistency checker workflow.
 
     Workflow:
-    1. Load agents.yaml (discover config and glossary path)
+    1. Load ai-workflows.yaml (discover config and glossary path)
     2. Load glossary.yaml (canonical terminology)
     3. Scan documentation files (Phase 1: scan_docs)
     4. Find term candidates (Phase 2: find_term_candidates) - MOCK
@@ -126,7 +126,7 @@ def main():
     """
     # Determine config paths (relative to repo root)
     repo_root = Path(__file__).parent.parent
-    config_path = repo_root / "agents.yaml"
+    config_path = repo_root / "ai-workflows.yaml"
     docs_root = repo_root / "docs"
 
     print(f"[consistency-checker] Starting consistency check")
@@ -134,12 +134,12 @@ def main():
     print()
 
     # ========================================================================
-    # Step 1: Load configuration (agents.yaml)
+    # Step 1: Load configuration (ai-workflows.yaml)
     # ========================================================================
-    print("[config] Loading agents.yaml...")
+    print("[config] Loading ai-workflows.yaml...")
     try:
         config = load_config(str(config_path))
-        print(f"[config] ✓ Loaded agents.yaml")
+        print(f"[config] ✓ Loaded ai-workflows.yaml")
     except FileNotFoundError as e:
         print(f"[config] ✗ {e}", file=sys.stderr)
         sys.exit(1)
@@ -148,7 +148,7 @@ def main():
         sys.exit(1)
 
     # Extract configuration for consistency checker
-    cc_config = config["agents"]["consistency_checker"]
+    cc_config = config["workflows"]["consistency_checker"]
     glossary_path_rel = cc_config["config"]["glossary_path"]
     sources = cc_config.get("sources", [])
     exclude_markers = cc_config["config"].get("exclude_markers", [])
@@ -235,7 +235,7 @@ def main():
     # ========================================================================
     output_config = config.get("output", {})
     severity_threshold = output_config.get("severity_threshold", "info")
-    artifact_name = output_config.get("artifact_name", "agent-qa-report")
+    artifact_name = output_config.get("artifact_name", "consistency-check-report")
     rendered = format_report(report, formats=["json", "markdown"], severity_threshold=severity_threshold)
 
     print("[report]")
@@ -251,7 +251,7 @@ def main():
     print(rendered["json"])
 
     # Write artifacts to disk (CI uploads/reads these by the artifact_name
-    # configured in agents.yaml's output.artifact_name)
+    # configured in ai-workflows.yaml's output.artifact_name)
     Path(f"{artifact_name}.md").write_text(rendered["markdown"] + "\n", encoding="utf-8")
     Path(f"{artifact_name}.json").write_text(rendered["json"] + "\n", encoding="utf-8")
     print(f"\n[output] Wrote {artifact_name}.md and {artifact_name}.json")

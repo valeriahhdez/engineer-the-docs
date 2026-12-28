@@ -1,5 +1,5 @@
 """
-Step 5: Format a report (ConsistencyReport or SeoReport) into output
+Step 5: Format a report (ConsistencyReport or HeadingReport) into output
 formats (JSON, Markdown).
 
 This module is a pure formatting layer: it takes an already-built report
@@ -7,15 +7,15 @@ and renders it as strings. It does not read config, scan files, or write
 to disk — callers own I/O and config lookup.
 
 Formatters are registered in FORMATTERS so new output formats (e.g. a
-future GitHub PR annotation format, or a new agent's report type) can be
+future GitHub PR annotation format, or a new workflow's report type) can be
 added without changing existing call sites: implement
 `fn(report, severity_threshold) -> str` and add it to the registry.
 
 The registry is shared across report types (ConsistencyReport's "json"/
-"markdown", SeoReport's "seo_json"/"seo_markdown"), so format_report()
+"markdown", HeadingReport's "headings_json"/"headings_markdown"), so format_report()
 requires an explicit `formats` list — there is no "run every registered
-formatter" default, since a ConsistencyReport handed to a SEO formatter
-(or vice versa) would fail on the first Seo/Consistency-specific field
+formatter" default, since a ConsistencyReport handed to a headings formatter
+(or vice versa) would fail on the first Headings/Consistency-specific field
 access. Callers always pass the formats that match their report type.
 
 severity_threshold filters which issues are *displayed* by a formatter.
@@ -26,25 +26,25 @@ reflect the full, unfiltered set of issues Phase 3 found.
 import json
 from typing import Any, Callable, Dict, List, Union
 
-from agents.documents import (
+from ai_workflows.documents import (
     AltTextReport,
     ConsistencyIssue,
     ConsistencyReport,
-    SeoIssue,
-    SeoReport,
+    HeadingIssue,
+    HeadingReport,
 )
 
 SEVERITY_ORDER = {"info": 0, "warning": 1, "error": 2}
 
 
 def filter_by_severity(
-    issues: List[Union[ConsistencyIssue, SeoIssue]], severity_threshold: str
-) -> List[Union[ConsistencyIssue, SeoIssue]]:
+    issues: List[Union[ConsistencyIssue, HeadingIssue]], severity_threshold: str
+) -> List[Union[ConsistencyIssue, HeadingIssue]]:
     """
     Keep only issues at or above severity_threshold.
 
     Args:
-        issues: Issues to filter (ConsistencyIssue or SeoIssue — both
+        issues: Issues to filter (ConsistencyIssue or HeadingIssue — both
             expose a `.severity` field)
         severity_threshold: Minimum severity to keep ('info', 'warning', 'error')
 
@@ -135,9 +135,9 @@ def format_markdown(report: ConsistencyReport, severity_threshold: str = "info")
     return "\n".join(lines)
 
 
-def format_seo_json(report: SeoReport, severity_threshold: str = "info") -> str:
+def format_headings_json(report: HeadingReport, severity_threshold: str = "info") -> str:
     """
-    Render a SeoReport as JSON, for machine consumption
+    Render a HeadingReport as JSON, for machine consumption
     (e.g. GitHub Actions artifact upload).
 
     Args:
@@ -145,7 +145,7 @@ def format_seo_json(report: SeoReport, severity_threshold: str = "info") -> str:
         severity_threshold: Minimum severity to include in the 'issues' array
 
     Returns:
-        JSON string. Top-level fields mirror SeoReport; 'issues' is
+        JSON string. Top-level fields mirror HeadingReport; 'issues' is
         filtered by severity_threshold, and 'issues_shown' records how
         many of the report's 'issues_found' survived the filter.
     """
@@ -156,9 +156,9 @@ def format_seo_json(report: SeoReport, severity_threshold: str = "info") -> str:
     return json.dumps(payload, indent=2)
 
 
-def format_seo_markdown(report: SeoReport, severity_threshold: str = "info") -> str:
+def format_headings_markdown(report: HeadingReport, severity_threshold: str = "info") -> str:
     """
-    Render a SeoReport as a human-readable Markdown summary, for PR
+    Render a HeadingReport as a human-readable Markdown summary, for PR
     review / manual inspection.
 
     Args:
@@ -172,7 +172,7 @@ def format_seo_markdown(report: SeoReport, severity_threshold: str = "info") -> 
     shown = filter_by_severity(report.issues, severity_threshold)
 
     lines = [
-        f"# SEO heading check: {report.status.upper()}",
+        f"# Headings check: {report.status.upper()}",
         "",
         report.summary,
         "",
@@ -279,15 +279,15 @@ def format_alt_text_markdown(report: AltTextReport, severity_threshold: str = "i
 FORMATTERS: Dict[str, Callable[[Any, str], str]] = {
     "json": format_json,
     "markdown": format_markdown,
-    "seo_json": format_seo_json,
-    "seo_markdown": format_seo_markdown,
+    "headings_json": format_headings_json,
+    "headings_markdown": format_headings_markdown,
     "alt_text_json": format_alt_text_json,
     "alt_text_markdown": format_alt_text_markdown,
 }
 
 
 def format_report(
-    report: Union[ConsistencyReport, SeoReport, AltTextReport],
+    report: Union[ConsistencyReport, HeadingReport, AltTextReport],
     formats: List[str],
     severity_threshold: str = "info",
 ) -> Dict[str, str]:
@@ -295,10 +295,10 @@ def format_report(
     Render a report with one or more registered formatters.
 
     Args:
-        report: Report to render (ConsistencyReport, SeoReport, or AltTextReport)
+        report: Report to render (ConsistencyReport, HeadingReport, or AltTextReport)
         formats: Formatter names to run — must match the report type
             (e.g. ["json", "markdown"] for a ConsistencyReport,
-            ["seo_json", "seo_markdown"] for a SeoReport,
+            ["headings_json", "headings_markdown"] for a HeadingReport,
             ["alt_text_json", "alt_text_markdown"] for an AltTextReport).
             Required: the registry holds formatters for multiple report
             types, so there's no safe "run everything" default.

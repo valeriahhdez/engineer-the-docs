@@ -1,16 +1,16 @@
 """
-Configuration loading for Zensical agentic documentation system.
+Configuration loading for Zensical AI-assisted documentation system.
 
-This module provides production-ready configuration management for the three-agent
-pipeline (consistency checker, alt text generator, SEO optimizer). It enforces
+This module provides production-ready configuration management for the three-workflow
+pipeline (consistency checker, alt text suggestion, headings check). It enforces
 fail-fast semantics with clear error messages and strict validation.
 
 Functions:
-    load_config: Load and validate agents.yaml configuration
+    load_config: Load and validate ai-workflows.yaml configuration
     load_glossary: Load and validate glossary YAML file
 
 Design principles:
-    - Single source of truth: agents.yaml points to all config files
+    - Single source of truth: ai-workflows.yaml points to all config files
     - Fail fast: validation errors raise immediately with clear messages
     - Opt-in discovery: only files explicitly listed are processed
     - No mocking: pure file I/O (testable in isolation)
@@ -25,15 +25,15 @@ import yaml
 
 def load_config(config_path: str) -> Dict[str, Any]:
     """
-    Load and validate agents.yaml configuration file.
+    Load and validate ai-workflows.yaml configuration file.
 
-    This function reads the agent discovery configuration, validates YAML syntax,
-    and enforces structural requirements for all three agents. It serves as the
-    single source of truth for agent discovery and agent-specific settings.
+    This function reads the workflow discovery configuration, validates YAML syntax,
+    and enforces structural requirements for all three workflows. It serves as the
+    single source of truth for workflow discovery and workflow-specific settings.
 
     Expected structure:
     {
-        "agents": {
+        "workflows": {
             "consistency_checker": {
                 "enabled": bool,
                 "description": str,
@@ -43,8 +43,8 @@ def load_config(config_path: str) -> Dict[str, Any]:
                     "exclude_markers": ["# --no-consistency-check"]     # ← List of markers
                 }
             },
-            "alt_text_generator": { ... },
-            "seo_optimizer": { ... }
+            "alt_text_suggestion": { ... },
+            "headings_check": { ... }
         },
         "output": {                                                      # ← Optional
             "artifact_name": str,
@@ -54,7 +54,7 @@ def load_config(config_path: str) -> Dict[str, Any]:
     }
 
     Args:
-        config_path: Path to agents.yaml (relative or absolute)
+        config_path: Path to ai-workflows.yaml (relative or absolute)
 
     Returns:
         Validated configuration dictionary.
@@ -64,8 +64,8 @@ def load_config(config_path: str) -> Dict[str, Any]:
         ValueError: If YAML is malformed or structure is invalid
 
     Example:
-        >>> config = load_config("agents.yaml")
-        >>> glossary_path = config["agents"]["consistency_checker"]["config"]["glossary_path"]
+        >>> config = load_config("ai-workflows.yaml")
+        >>> glossary_path = config["workflows"]["consistency_checker"]["config"]["glossary_path"]
     """
     # Validate file existence
     if not os.path.exists(config_path):
@@ -87,48 +87,48 @@ def load_config(config_path: str) -> Dict[str, Any]:
             f"Failed to read {config_path}: {str(e)}"
         ) from e
 
-    # Validate structure: agents key exists
-    if not isinstance(config, dict) or "agents" not in config:
+    # Validate structure: workflows key exists
+    if not isinstance(config, dict) or "workflows" not in config:
         raise ValueError(
             f"Invalid config structure in {config_path}: "
-            "expected top-level 'agents' key (dict)"
+            "expected top-level 'workflows' key (dict)"
         )
 
-    agents = config["agents"]
-    if not isinstance(agents, dict):
+    workflows = config["workflows"]
+    if not isinstance(workflows, dict):
         raise ValueError(
             f"Invalid config structure in {config_path}: "
-            "'agents' must be a dict, got {type(agents).__name__}"
+            f"'workflows' must be a dict, got {type(workflows).__name__}"
         )
 
     # Validate consistency_checker structure
-    if "consistency_checker" not in agents:
+    if "consistency_checker" not in workflows:
         raise ValueError(
-            f"Missing required agent 'consistency_checker' in {config_path}"
+            f"Missing required workflow 'consistency_checker' in {config_path}"
         )
 
-    cc_config = agents["consistency_checker"]
+    cc_config = workflows["consistency_checker"]
     if not isinstance(cc_config, dict):
         raise ValueError(
-            f"Invalid structure: agents.consistency_checker must be a dict, "
+            f"Invalid structure: workflows.consistency_checker must be a dict, "
             f"got {type(cc_config).__name__}"
         )
 
     if "config" not in cc_config:
         raise ValueError(
-            f"Missing 'config' key in agents.consistency_checker in {config_path}"
+            f"Missing 'config' key in workflows.consistency_checker in {config_path}"
         )
 
     cc_inner = cc_config["config"]
     if not isinstance(cc_inner, dict):
         raise ValueError(
-            f"Invalid structure: agents.consistency_checker.config must be a dict, "
+            f"Invalid structure: workflows.consistency_checker.config must be a dict, "
             f"got {type(cc_inner).__name__}"
         )
 
     if "glossary_path" not in cc_inner:
         raise ValueError(
-            f"Missing 'glossary_path' in agents.consistency_checker.config "
+            f"Missing 'glossary_path' in workflows.consistency_checker.config "
             f"in {config_path}"
         )
 
@@ -144,29 +144,29 @@ def load_config(config_path: str) -> Dict[str, Any]:
             f"Invalid value: glossary_path cannot be empty in {config_path}"
         )
 
-    # Validate agent-specific fields (optional but good for portfolio)
-    for agent_name, agent_config in config["agents"].items():
-        if agent_config.get("enabled", False):
+    # Validate workflow-specific fields (optional but good for portfolio)
+    for workflow_name, workflow_config in config["workflows"].items():
+        if workflow_config.get("enabled", False):
             # Validate sources (must be a list)
-            if "sources" in agent_config:
-                if not isinstance(agent_config["sources"], list):
+            if "sources" in workflow_config:
+                if not isinstance(workflow_config["sources"], list):
                     raise ValueError(
-                        f"agents.{agent_name}.sources must be a list, "
-                        f"got {type(agent_config['sources']).__name__}"
+                        f"workflows.{workflow_name}.sources must be a list, "
+                        f"got {type(workflow_config['sources']).__name__}"
                     )
-            
+
             # Validate config.exclude_markers (must be a list of strings)
-            if "config" in agent_config:
-                if "exclude_markers" in agent_config["config"]:
-                    markers = agent_config["config"]["exclude_markers"]
+            if "config" in workflow_config:
+                if "exclude_markers" in workflow_config["config"]:
+                    markers = workflow_config["config"]["exclude_markers"]
                     if not isinstance(markers, list):
                         raise ValueError(
-                            f"agents.{agent_name}.config.exclude_markers must be a list"
+                            f"workflows.{workflow_name}.config.exclude_markers must be a list"
                         )
                     for marker in markers:
                         if not isinstance(marker, str):
                             raise ValueError(
-                                f"agents.{agent_name}.config.exclude_markers: "
+                                f"workflows.{workflow_name}.config.exclude_markers: "
                                 f"all markers must be strings, got {type(marker).__name__}"
                             )
 
@@ -178,7 +178,7 @@ def load_glossary(glossary_path: str) -> Dict[str, str]:
     Load and validate glossary YAML file.
 
     This function reads the canonical terminology glossary for the consistency
-    checker agent. It enforces strict validation: all keys and values must be
+    checker workflow. It enforces strict validation: all keys and values must be
     strings, the glossary must not be empty, and at least 3 terms must be defined.
 
     Args:

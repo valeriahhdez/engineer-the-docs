@@ -7,7 +7,7 @@ Groq's only vision-capable model, per ALT_TEXT_ARCHITECTURE.md, one call
 per image rather than batching to avoid cross-talk between images in one
 prompt). On vision failure (API error, timeout, unsupported format,
 model unavailable), falls back to context-only generation via a text
-model (openai/gpt-oss-120b, already used by the other two agents) — same
+model (openai/gpt-oss-120b, already used by the other two workflows) — same
 prompt inputs minus the image. If even that fails (e.g. no GROQ_API_KEY
 at all), degrades one step further to a deterministic, non-LLM string
 built from the breadcrumb and filename, still tagged source
@@ -15,8 +15,8 @@ built from the breadcrumb and filename, still tagged source
 its own options, not a third source type (ALT_TEXT_ARCHITECTURE.md
 specifies exactly two: 'vision' / 'context_fallback').
 
-get_groq_client() is imported from agents.groq_verifier rather than
-reimplemented here, same as agents/seo_verifier.py.
+get_groq_client() is imported from ai_workflows.groq_verifier rather than
+reimplemented here, same as ai_workflows/headings_verifier.py.
 """
 
 import base64
@@ -28,8 +28,8 @@ from typing import Tuple
 
 from pydantic import BaseModel, Field, ValidationError
 
-from agents.documents import AltTextCandidate, AltTextIssue
-from agents.groq_verifier import get_groq_client
+from ai_workflows.documents import AltTextCandidate, AltTextIssue
+from ai_workflows.groq_verifier import get_groq_client
 
 VISION_MODEL = "qwen/qwen3.6-27b"
 FALLBACK_TEXT_MODEL = "openai/gpt-oss-120b"
@@ -197,7 +197,7 @@ def generate_alt_text(candidate: AltTextCandidate) -> AltTextIssue:
     context-only generation on any failure.
 
     Args:
-        candidate: AltTextCandidate from Phase 2 (agents/alt_text_finder.py)
+        candidate: AltTextCandidate from Phase 2 (ai_workflows/alt_text_finder.py)
 
     Returns:
         AltTextIssue with source 'vision' or 'context_fallback'

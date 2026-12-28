@@ -1,5 +1,5 @@
 """
-Test suite for agents.candidate_finder module.
+Test suite for ai_workflows.candidate_finder module.
 
 This test file verifies production-ready behavior:
 - Case-insensitive term matching
@@ -15,10 +15,10 @@ Run with: python test_candidate_finder.py
 import sys
 from pathlib import Path
 
-# Add agents/ to path
+# Add ai_workflows/ to path
 sys.path.insert(0, str(Path(__file__).parent))
 
-from agents.candidate_finder import (
+from ai_workflows.candidate_finder import (
     find_term_candidates,
     find_term_in_line,
     classify_match_type,
@@ -29,7 +29,7 @@ from agents.candidate_finder import (
     extract_context,
     summarize_candidates,
 )
-from agents.documents import DocumentInput, Candidate
+from ai_workflows.documents import DocumentInput, Candidate
 
 
 # ============================================================================
@@ -650,10 +650,10 @@ To get started, you'll need:
 2. Understanding of markdown and YAML
 3. Knowledge of CI/CD pipelines
 
-Edit your agents.yaml:
+Edit your ai-workflows.yaml:
 
 ```yaml
-agents:
+workflows:
   consistency_checker:
     enabled: true
 ```
@@ -671,10 +671,10 @@ This demonstrates documentation engineering.
                 "2. Understanding of markdown and YAML",
                 "3. Knowledge of CI/CD pipelines",
                 "",
-                "Edit your agents.yaml:",
+                "Edit your ai-workflows.yaml:",
                 "",
                 "```yaml",
-                "agents:",
+                "workflows:",
                 "  consistency_checker:",
                 "    enabled: true",
                 "```",
@@ -721,7 +721,7 @@ This demonstrates documentation engineering.
 def main():
     """Run all test suites."""
     print("\n" + "=" * 70)
-    print("agents.candidate_finder Test Suite")
+    print("ai_workflows.candidate_finder Test Suite")
     print("=" * 70)
 
     all_passed = True

@@ -1,15 +1,15 @@
 """
-Phase 3 (SEO): Groq batched verification for heading clarity + violation severity.
+Phase 3 (Headings check): Groq batched verification for heading clarity + violation severity.
 
 This module sends ALL headings and hierarchy violations for a single
 document in one Groq payload — batched per document, not per heading —
 so a large doc costs one API call instead of dozens. Failure modes
-degrade gracefully, mirroring agents/groq_verifier.py: any error (missing
+degrade gracefully, mirroring ai_workflows/groq_verifier.py: any error (missing
 API key, malformed JSON, API error) falls back to reporting hierarchy
 violations as 'warning'-severity issues with no clarity scoring, rather
 than failing the pipeline.
 
-get_groq_client() is imported from agents.groq_verifier rather than
+get_groq_client() is imported from ai_workflows.groq_verifier rather than
 reimplemented here — it's a plain API-key/client bootstrap with no
 consistency-checker-specific behavior.
 """
@@ -20,8 +20,8 @@ from typing import Dict, List
 
 from pydantic import BaseModel, Field, ValidationError
 
-from agents.documents import HeadingNode, SeoHierarchyIssue, SeoIssue
-from agents.groq_verifier import get_groq_client
+from ai_workflows.documents import HeadingNode, HeadingHierarchyIssue, HeadingIssue
+from ai_workflows.groq_verifier import get_groq_client
 
 
 # ============================================================================
@@ -29,7 +29,7 @@ from agents.groq_verifier import get_groq_client
 # ============================================================================
 
 SEVERITY_RULES = """
-Severity rules for SEO heading issues:
+Severity rules for heading issues:
 
 ERROR: Structural problems that break navigation or hurt SEO significantly
   - Missing H1
@@ -45,7 +45,7 @@ INFO: Minor or stylistic
   - Non-critical depth violations in reference/appendix-style sections
 """
 
-SYSTEM_PROMPT = f"""You are a technical documentation SEO auditor.
+SYSTEM_PROMPT = f"""You are a technical documentation headings auditor.
 
 Your job: For ONE document, score every heading's clarity and classify
 the severity of every flagged hierarchy violation.
@@ -73,7 +73,7 @@ Output ONLY valid JSON. No preamble, no markdown, no code blocks.
 
 
 class GroqHeadingIssue(BaseModel):
-    """Single SEO issue from Groq (violation severity or clarity flag)."""
+    """Single heading issue from Groq (violation severity or clarity flag)."""
 
     heading_text: str = Field(..., description="Heading text this issue is about")
     line_number: int = Field(..., description="Line number, echoed back from the input")
@@ -86,7 +86,7 @@ class GroqHeadingIssue(BaseModel):
         strict = True
 
 
-class GroqSeoVerificationResponse(BaseModel):
+class GroqHeadingsVerificationResponse(BaseModel):
     """Response from Groq containing all issues for one document."""
 
     issues: List[GroqHeadingIssue] = Field(..., description="Issues for this document")
@@ -100,9 +100,9 @@ class GroqSeoVerificationResponse(BaseModel):
 # ============================================================================
 
 
-def build_seo_payload(
+def build_headings_payload(
     headings: List[HeadingNode],
-    hierarchy_issues: List[SeoHierarchyIssue],
+    hierarchy_issues: List[HeadingHierarchyIssue],
     clarity_threshold: int,
 ) -> str:
     """
@@ -160,15 +160,15 @@ Respond with ONLY a JSON object matching this structure:
 """
 
 
-def verify_seo_with_groq(
+def verify_headings_with_groq(
     file_path: str,
     headings: List[HeadingNode],
-    hierarchy_issues: List[SeoHierarchyIssue],
+    hierarchy_issues: List[HeadingHierarchyIssue],
     clarity_threshold: int,
-) -> List[SeoIssue]:
+) -> List[HeadingIssue]:
     """
     Send one document's headings + violations to Groq in a single batched
-    call, and return the merged SeoIssue list.
+    call, and return the merged HeadingIssue list.
 
     Args:
         file_path: Relative path to the document (attached to every issue)
@@ -177,7 +177,7 @@ def verify_seo_with_groq(
         clarity_threshold: Score (0-100) below which a heading is flagged
 
     Returns:
-        List of SeoIssue with severity assigned
+        List of HeadingIssue with severity assigned
 
     Error Handling:
         If Groq API fails (timeout, rate limit, auth, missing key, etc.):
@@ -185,24 +185,24 @@ def verify_seo_with_groq(
         - Pipeline continues (doesn't fail CI)
     """
     if not headings:
-        print(f"[seo-phase-3] {file_path}: no headings, skipping Groq call")
+        print(f"[headings-phase-3] {file_path}: no headings, skipping Groq call")
         return []
 
     print(
-        f"[seo-phase-3] Verifying {file_path} ({len(headings)} heading(s), "
+        f"[headings-phase-3] Verifying {file_path} ({len(headings)} heading(s), "
         f"{len(hierarchy_issues)} violation(s)) with Groq..."
     )
 
     # Match Groq's response back to a heading by line number (unique per
-    # document), same approach agents/groq_verifier.py uses to re-attach
+    # document), same approach ai_workflows/groq_verifier.py uses to re-attach
     # context after verification.
     heading_by_line: Dict[int, HeadingNode] = {h.line_number: h for h in headings}
 
     try:
         client = get_groq_client()
-        user_prompt = build_seo_payload(headings, hierarchy_issues, clarity_threshold)
+        user_prompt = build_headings_payload(headings, hierarchy_issues, clarity_threshold)
 
-        print(f"[seo-phase-3]   Calling openai/gpt-oss-120b...")
+        print(f"[headings-phase-3]   Calling openai/gpt-oss-120b...")
         response = client.chat.completions.create(
             model="openai/gpt-oss-120b",
             messages=[
@@ -214,29 +214,29 @@ def verify_seo_with_groq(
         )
 
         response_text = response.choices[0].message.content.strip()
-        print(f"[seo-phase-3]   ✓ Response received")
+        print(f"[headings-phase-3]   ✓ Response received")
 
         try:
             response_json = json.loads(response_text)
-            groq_response = GroqSeoVerificationResponse(**response_json)
+            groq_response = GroqHeadingsVerificationResponse(**response_json)
         except json.JSONDecodeError as e:
             print(
-                f"[seo-phase-3] ✗ Failed to parse Groq JSON response: {e}",
+                f"[headings-phase-3] ✗ Failed to parse Groq JSON response: {e}",
                 file=sys.stderr,
             )
             return _fallback_to_warnings(file_path, hierarchy_issues, "Groq response malformed")
         except ValidationError as e:
             print(
-                f"[seo-phase-3] ✗ Groq response validation failed: {e}",
+                f"[headings-phase-3] ✗ Groq response validation failed: {e}",
                 file=sys.stderr,
             )
             return _fallback_to_warnings(file_path, hierarchy_issues, "Groq response invalid")
 
-        issues: List[SeoIssue] = []
+        issues: List[HeadingIssue] = []
         for verification in groq_response.issues:
             heading = heading_by_line.get(verification.line_number)
             issues.append(
-                SeoIssue(
+                HeadingIssue(
                     file_path=file_path,
                     line_number=verification.line_number,
                     heading_level=heading.level if heading else 0,
@@ -249,28 +249,28 @@ def verify_seo_with_groq(
                 )
             )
 
-        print(f"[seo-phase-3] ✓ Verified {len(issues)} issue(s) for {file_path}")
+        print(f"[headings-phase-3] ✓ Verified {len(issues)} issue(s) for {file_path}")
         return issues
 
     except ValueError as e:
         # Missing API key
-        print(f"[seo-phase-3] ✗ {e}", file=sys.stderr)
+        print(f"[headings-phase-3] ✗ {e}", file=sys.stderr)
         print(
-            "[seo-phase-3] Falling back to reporting violations as warnings",
+            "[headings-phase-3] Falling back to reporting violations as warnings",
             file=sys.stderr,
         )
         return _fallback_to_warnings(file_path, hierarchy_issues, str(e))
 
     except ImportError as e:
         # groq library not installed
-        print(f"[seo-phase-3] ✗ {e}", file=sys.stderr)
+        print(f"[headings-phase-3] ✗ {e}", file=sys.stderr)
         return _fallback_to_warnings(file_path, hierarchy_issues, str(e))
 
     except Exception as e:
         # Other API errors (timeout, rate limit, etc.)
-        print(f"[seo-phase-3] ✗ Groq API error: {e}", file=sys.stderr)
+        print(f"[headings-phase-3] ✗ Groq API error: {e}", file=sys.stderr)
         print(
-            "[seo-phase-3] Falling back to reporting violations as warnings",
+            "[headings-phase-3] Falling back to reporting violations as warnings",
             file=sys.stderr,
         )
         return _fallback_to_warnings(
@@ -280,18 +280,18 @@ def verify_seo_with_groq(
 
 def _fallback_to_warnings(
     file_path: str,
-    hierarchy_issues: List[SeoHierarchyIssue],
+    hierarchy_issues: List[HeadingHierarchyIssue],
     reason: str,
-) -> List[SeoIssue]:
+) -> List[HeadingIssue]:
     """
-    Fallback: convert hierarchy_issues to warning-level SeoIssues. Clarity
+    Fallback: convert hierarchy_issues to warning-level HeadingIssues. Clarity
     scoring is skipped entirely since it requires the LLM.
 
     Used when Groq verification fails (API unavailable, malformed response, etc.).
     """
-    print(f"[seo-phase-3] Converting {len(hierarchy_issues)} violation(s) to warnings")
+    print(f"[headings-phase-3] Converting {len(hierarchy_issues)} violation(s) to warnings")
     return [
-        SeoIssue(
+        HeadingIssue(
             file_path=file_path,
             line_number=v.line_number,
             heading_level=v.heading_level,

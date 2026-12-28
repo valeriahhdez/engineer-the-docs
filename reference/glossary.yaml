@@ -4,7 +4,7 @@
 # Format: 
 #   term: "Canonical form"
 # 
-# The agent will flag any occurrence of a term (case-insensitive matching)
+# The workflow will flag any occurrence of a term (case-insensitive matching)
 # that doesn't match the canonical form exactly.
 
 # Product & brand names

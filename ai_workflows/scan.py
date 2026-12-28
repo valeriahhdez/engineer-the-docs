@@ -3,7 +3,7 @@ Document scanning with two-pass glob and marker filtering.
 
 This module implements the file discovery stage of the consistency checker:
 1. Two-pass glob: positive patterns → negative patterns
-2. Marker detection: skip files marked with # --no-{agent-name}
+2. Marker detection: skip files marked with # --no-{workflow-name}
 3. Return DocumentInput objects with content and line-indexed representation
 
 Design principles:
@@ -18,7 +18,7 @@ from pathlib import Path
 from glob import glob
 from typing import List
 
-from agents.documents import DocumentInput
+from ai_workflows.documents import DocumentInput
 
 
 def scan_docs(
@@ -36,9 +36,9 @@ def scan_docs(
     4. Returns DocumentInput objects with content and lines
 
     Two-pass glob logic:
-    - Pass 1: Collect files matching positive patterns (e.g., "docs/**/*.md")
-    - Pass 2: Remove files matching negative patterns (e.g., "!docs/generated/**/*.md")
-    - Order matters: positive patterns evaluated first
+    - Pass 1: Collect files matching positive patterns (e.g., "**/*.md")
+    - Pass 2: Remove files matching negative patterns (e.g., "!generated/**/*.md")
+    - Order matters: positive patterns evaluate first
 
     Marker filtering:
     - Only file-level markers are respected (must be first line of file)
@@ -47,7 +47,7 @@ def scan_docs(
 
     Args:
         docs_root: Root documentation directory (must exist)
-        sources: List of glob patterns from agents.yaml
+        sources: List of glob patterns from ai-workflows.yaml
                  Positive patterns: "docs/**/*.md"
                  Negative patterns: "!docs/generated/**/*.md"
         exclude_markers: List of markers to check for (e.g., ["# --no-consistency-check"])

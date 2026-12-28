@@ -1,7 +1,7 @@
 """
-Test suite for the alt text generator agent:
-agents.alt_text_finder (Phase 2: classify + section-bounded context) and
-agents.alt_text_verifier (Phase 3: Groq vision + fallback degradation).
+Test suite for the alt text suggestion workflow:
+ai_workflows.alt_text_finder (Phase 2: classify + section-bounded context) and
+ai_workflows.alt_text_verifier (Phase 3: Groq vision + fallback degradation).
 
 This test file verifies production-ready behavior:
 - 3-step classifier: has_alt / decorative / generate, including the
@@ -14,7 +14,7 @@ This test file verifies production-ready behavior:
 - Vision-failure -> context-only -> heuristic degradation chain
 
 Note on mocking: every other test file in this project deliberately
-avoids mocking (see agents/config.py's docstring: "No mocking: pure file
+avoids mocking (see ai_workflows/config.py's docstring: "No mocking: pure file
 I/O, testable in isolation"). Phase 3 here is the one exception, per
 explicit instruction — there's no deterministic way to test the
 vision -> context_fallback -> heuristic degradation chain against a real,
@@ -22,7 +22,7 @@ non-deterministic API without controlling exactly when/how it fails.
 Phase 2 (classification, context extraction) still uses real files and
 no mocking, consistent with the rest of the project.
 
-Run with: python test_alt_text_generator.py
+Run with: python test_alt_text_suggestion.py
 """
 
 import json
@@ -32,12 +32,12 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-# Add agents/ to path
+# Add ai_workflows/ to path
 sys.path.insert(0, str(Path(__file__).parent))
 
-from agents.documents import AltTextCandidate, DocumentInput, HeadingNode
-from agents.parsing import parse_headings_from_markdown
-from agents.alt_text_finder import (
+from ai_workflows.documents import AltTextCandidate, DocumentInput, HeadingNode
+from ai_workflows.parsing import parse_headings_from_markdown
+from ai_workflows.alt_text_finder import (
     classify_alt_text,
     extract_section_context,
     find_alt_text_candidates,
@@ -47,7 +47,7 @@ from agents.alt_text_finder import (
     resolve_image_path,
     _trim_outward,
 )
-from agents.alt_text_verifier import (
+from ai_workflows.alt_text_verifier import (
     _heuristic_alt_text,
     generate_alt_text,
 )
@@ -143,7 +143,7 @@ class FakeGroqClient:
 
 
 # ============================================================================
-# Test Cases: Image Reference Detection (agents/alt_text_finder.py)
+# Test Cases: Image Reference Detection (ai_workflows/alt_text_finder.py)
 # ============================================================================
 
 
@@ -206,7 +206,7 @@ def test_image_reference_detection():
 
 
 # ============================================================================
-# Test Cases: 3-Step Classifier (agents/alt_text_finder.py)
+# Test Cases: 3-Step Classifier (ai_workflows/alt_text_finder.py)
 # ============================================================================
 
 
@@ -577,7 +577,7 @@ def test_vision_and_fallback():
                 "confidence": "high",
                 "reasoning": "The image clearly shows labeled pipeline stages.",
             })])
-            with patch("agents.alt_text_verifier.get_groq_client", return_value=fake_client):
+            with patch("ai_workflows.alt_text_verifier.get_groq_client", return_value=fake_client):
                 issue = generate_alt_text(candidate)
             assert issue.source == "vision"
             assert issue.suggested_alt == "A pipeline diagram"
@@ -606,7 +606,7 @@ def test_vision_and_fallback():
                     "reasoning": "Inferred from surrounding text only, no image access.",
                 }),  # fallback succeeds
             ])
-            with patch("agents.alt_text_verifier.get_groq_client", return_value=fake_client):
+            with patch("ai_workflows.alt_text_verifier.get_groq_client", return_value=fake_client):
                 issue = generate_alt_text(candidate)
             assert issue.source == "context_fallback"
             assert issue.suggested_alt == "Likely a pipeline diagram"
@@ -635,7 +635,7 @@ def test_vision_and_fallback():
                 RuntimeError("model unavailable"),
                 RuntimeError("fallback also unavailable"),
             ])
-            with patch("agents.alt_text_verifier.get_groq_client", return_value=fake_client):
+            with patch("ai_workflows.alt_text_verifier.get_groq_client", return_value=fake_client):
                 issue = generate_alt_text(candidate)
             assert issue.source == "context_fallback"  # still the 2-value enum, not a 3rd type
             assert issue.suggested_alt == _heuristic_alt_text(candidate)
@@ -658,7 +658,7 @@ def test_vision_and_fallback():
             "confidence": "low",
             "reasoning": "Inferred from filename only.",
         })])
-        with patch("agents.alt_text_verifier.get_groq_client", return_value=fake_client):
+        with patch("ai_workflows.alt_text_verifier.get_groq_client", return_value=fake_client):
             issue = generate_alt_text(candidate)
         assert issue.source == "context_fallback"
         assert len(fake_client.calls) == 1  # only the fallback call, vision never attempted

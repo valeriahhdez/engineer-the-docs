@@ -1,0 +1,17 @@
+# Dedicated markdownlint-cli2 config for the headings check workflow's own
+# run (ai_workflows/run_headings_check.py, via the "Headings Check Workflow" CI job).
+#
+# Mirrors the root .markdownlint-cli2.yaml's rule config, but adds the
+# JSON formatter so MD001 (heading-increment) results land in a file
+# ai_workflows/markdownlint_bridge.py can read and cross-reference against the
+# heading tree it already builds. Kept as a separate file, rather than
+# changing the root config, so this doesn't alter what the
+# `lint-and-validate` job's markdownlint-cli2 action reports.
+config:
+  MD013: false
+  MD033: false
+  MD046: false
+
+outputFormatters:
+  - - markdownlint-cli2-formatter-json
+    - name: markdownlint-md001-results.json
